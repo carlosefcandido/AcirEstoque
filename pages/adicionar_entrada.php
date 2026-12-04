@@ -1,64 +1,91 @@
 <?php
 require_once 'includes/db.php';
+acir_require_manager();
+acir_require_csrf();
 
-// Fetch items for the dropdown
-$stmt = $pdo->query("SELECT id, nome FROM itens ORDER BY nome");
+// Itens disponíveis para entrada
+$stmt = $pdo->query("SELECT id, nome FROM itens WHERE ativo = 1 ORDER BY nome");
 $itens = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Handle form submission
+$erro = '';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $item_id = $_POST['item_id'] ?? null;
     $quantidade = $_POST['quantidade'] ?? 0;
     $data_entrada = $_POST['data_entrada'] ?? date('Y-m-d');
 
-    if (!empty($item_id) && is_numeric($quantidade) && $quantidade > 0) {
+    if (empty($item_id) || !is_numeric($quantidade) || $quantidade <= 0) {
+        $erro = 'Todos os campos são obrigatórios e a quantidade deve ser maior que zero.';
+    } else {
         try {
             $pdo->beginTransaction();
 
-            // Insert into entradas table
             $stmt = $pdo->prepare("INSERT INTO entradas (item_id, quantidade, data_entrada) VALUES (?, ?, ?)");
             $stmt->execute([$item_id, $quantidade, $data_entrada]);
 
-            // Update quantity in itens table
             $stmt = $pdo->prepare("UPDATE itens SET quantidade = quantidade + ? WHERE id = ?");
             $stmt->execute([$quantidade, $item_id]);
 
             $pdo->commit();
-            echo '<div class="alert alert-success">Entrada salva com sucesso!</div>';
+
+            acir_flash_set('success', 'Entrada registrada com sucesso!');
+            header('Location: index.php?page=entradas');
+            exit;
         } catch (PDOException $e) {
-            $pdo->rollBack();
-            echo '<div class="alert alert-danger">Erro ao salvar entrada: ' . $e->getMessage() . '</div>';
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $erro = 'Erro ao salvar entrada: ' . $e->getMessage();
         }
-    } else {
-        echo '<div class="alert alert-danger">Todos os campos são obrigatórios e a quantidade deve ser maior que zero.</div>';
     }
 }
 
 include_once 'includes/header.php';
 ?>
 
-<h1>Adicionar Entrada</h1>
+<div class="page-head">
+    <div>
+        <h1>Adicionar Entrada</h1>
+        <p>Registre o recebimento de materiais no estoque.</p>
+    </div>
+    <div class="actions">
+        <a href="index.php?page=entradas" class="btn btn-secondary">Voltar para a lista</a>
+    </div>
+</div>
 
-<form action="index.php?page=adicionar_entrada" method="POST">
-    <div class="mb-3">
-        <label for="item_id" class="form-label">Item</label>
-        <select class="form-select" id="item_id" name="item_id" required>
-            <option selected disabled value="">Selecione um item</option>
-            <?php foreach ($itens as $item): ?>
-                <option value="<?= $item['id'] ?>"><?= htmlspecialchars($item['nome']) ?></option>
-            <?php endforeach; ?>
-        </select>
+<?php if ($erro): ?>
+    <div class="alert alert-danger"><?= acir_e($erro) ?></div>
+<?php endif; ?>
+
+<div class="card">
+    <div class="card-body">
+        <form action="index.php?page=adicionar_entrada" method="POST">
+            <?= acir_csrf_field() ?>
+            <div class="field">
+                <label for="item_id">Item <span class="req">*</span></label>
+                <select id="item_id" name="item_id" required>
+                    <option selected disabled value="">Selecione um item</option>
+                    <?php foreach ($itens as $item): ?>
+                        <option value="<?= (int) $item['id'] ?>"><?= acir_e($item['nome']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="form-grid cols-2">
+                <div class="field">
+                    <label for="quantidade">Quantidade <span class="req">*</span></label>
+                    <input type="number" id="quantidade" name="quantidade" min="1" required value="<?= acir_e($_POST['quantidade'] ?? '') ?>">
+                </div>
+                <div class="field">
+                    <label for="data_entrada">Data <span class="req">*</span></label>
+                    <input type="date" id="data_entrada" name="data_entrada" value="<?= acir_e($_POST['data_entrada'] ?? date('Y-m-d')) ?>" required>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Salvar</button>
+                <a href="index.php?page=entradas" class="btn btn-secondary">Cancelar</a>
+            </div>
+        </form>
     </div>
-    <div class="mb-3">
-        <label for="quantidade" class="form-label">Quantidade</label>
-        <input type="number" class="form-control" id="quantidade" name="quantidade" min="1" required>
-    </div>
-    <div class="mb-3">
-        <label for="data_entrada" class="form-label">Data</label>
-        <input type="date" class="form-control" id="data_entrada" name="data_entrada" value="<?= date('Y-m-d') ?>" required>
-    </div>
-    <button type="submit" class="btn btn-primary">Salvar</button>
-    <a href="index.php?page=entradas" class="btn btn-secondary">Cancelar</a>
-</form>
+</div>
 
 <?php include_once 'includes/footer.php'; ?>

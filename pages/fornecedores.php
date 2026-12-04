@@ -1,5 +1,6 @@
 <?php 
 require_once 'includes/db.php';
+acir_require_manager();
 include_once 'includes/header.php'; 
 
 $stmt = $pdo->query("SELECT * FROM fornecedores ORDER BY nome");
@@ -7,12 +8,20 @@ $fornecedores = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1>Fornecedores</h1>
-    <a href="index.php?page=adicionar_fornecedor" class="btn btn-primary">Adicionar Fornecedor</a>
+<div class="page-head">
+    <div>
+        <h1>Fornecedores</h1>
+        <p>Cadastro de empresas que fornecem materiais.</p>
+    </div>
+    <div class="actions">
+        <a href="index.php?page=adicionar_fornecedor" class="btn btn-primary">Adicionar Fornecedor</a>
+    </div>
 </div>
 
-<table class="table table-striped table-bordered">
+<?php acir_flash_render(); ?>
+
+<div class="table-wrap">
+<table class="table table-striped">
     <thead>
         <tr>
             <th scope="col">#</th>
@@ -32,7 +41,6 @@ $fornecedores = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <td><?= htmlspecialchars($fornecedor['telefone']) ?></td>
                     <td>
                         <a href="index.php?page=editar_fornecedor&id=<?= $fornecedor['id'] ?>" class="btn btn-sm btn-warning">Editar</a>
-                        <a href="index.php?page=excluir_fornecedor&id=<?= $fornecedor['id'] ?>" class="btn btn-sm btn-danger" onclick="return confirm('Tem certeza que deseja excluir este fornecedor?')">Excluir</a>
                     </td>
                 </tr>
             <?php endforeach; ?>
@@ -43,5 +51,6 @@ $fornecedores = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <?php endif; ?>
     </tbody>
 </table>
+</div>
 
 <?php include_once 'includes/footer.php'; ?>

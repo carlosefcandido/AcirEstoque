@@ -1,0 +1,6 @@
+Gostaria também de solicitar algumas funções:
+
+Centro de custo por setor e um geral: criar um centro de custo específico para cada setor(igual na última aba da planilha). No sistema atual ele não ficou completo.
+Notificação por e-mail: se possível, vincular o sistema para que, sempre que uma requisição for aberta, seja enviada uma notificação informando sobre a abertura da solicitação.
+Exclusão de itens: adicionar ao sistema atual a opção de excluir itens.
+Gerenciamento de requisições: incluir um campo para que o funcionário responsável pela liberação do material informe a quantidade efetivamente liberada, pois, em algumas situações, liberamos uma quantidade menor do que a solicitada.

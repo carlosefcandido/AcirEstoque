@@ -1,21 +1,35 @@
-<?php 
+<?php
 require_once 'includes/db.php';
-include_once 'includes/header.php'; 
+acir_require_admin();
 
-$stmt = $pdo->query("SELECT * FROM centros_de_custo ORDER BY nome");
+include_once 'includes/header.php';
+
+$stmt = $pdo->query("SELECT id, nome, sigla FROM centros_de_custo ORDER BY nome");
 $centros_de_custo = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1>Centros de Custo</h1>
-    <a href="index.php?page=adicionar_centro_de_custo" class="btn btn-primary">Adicionar Centro de Custo</a>
+<div class="page-head">
+    <div>
+        <h1>Centros de Custo</h1>
+        <p>Cada setor possui seu próprio centro de custo.</p>
+    </div>
+    <div class="actions">
+        <a href="index.php?page=adicionar_centro_de_custo" class="btn btn-primary">Adicionar Centro de Custo</a>
+    </div>
 </div>
 
-<table class="table table-striped table-bordered">
+<?php acir_flash_render(); ?>
+
+<p class="text-muted">
+    O centro <strong>Geral</strong> deve ser usado para despesas que não pertencem a um setor específico.
+</p>
+
+<div class="table-wrap">
+<table class="table table-striped align-middle">
     <thead>
         <tr>
             <th scope="col">#</th>
+            <th scope="col">Sigla</th>
             <th scope="col">Nome</th>
             <th scope="col">Ações</th>
         </tr>
@@ -24,20 +38,27 @@ $centros_de_custo = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <?php if (count($centros_de_custo) > 0): ?>
             <?php foreach ($centros_de_custo as $centro): ?>
                 <tr>
-                    <th scope="row"><?= htmlspecialchars($centro['id']) ?></th>
-                    <td><?= htmlspecialchars($centro['nome']) ?></td>
+                    <th scope="row"><?= (int) $centro['id'] ?></th>
                     <td>
-                        <a href="index.php?page=editar_centro_de_custo&id=<?= $centro['id'] ?>" class="btn btn-sm btn-warning">Editar</a>
-                        <a href="index.php?page=excluir_centro_de_custo&id=<?= $centro['id'] ?>" class="btn btn-sm btn-danger" onclick="return confirm('Tem certeza que deseja excluir este centro de custo?')">Excluir</a>
+                        <?php if (!empty($centro['sigla'])): ?>
+                            <span class="badge bg-secondary"><?= acir_e($centro['sigla']) ?></span>
+                        <?php else: ?>
+                            <span class="text-muted">—</span>
+                        <?php endif; ?>
+                    </td>
+                    <td><?= acir_e($centro['nome']) ?></td>
+                    <td>
+                        <a href="index.php?page=editar_centro_de_custo&id=<?= (int) $centro['id'] ?>" class="btn btn-sm btn-warning">Editar</a>
                     </td>
                 </tr>
             <?php endforeach; ?>
         <?php else: ?>
             <tr>
-                <td colspan="3" class="text-center">Nenhum centro de custo cadastrado.</td>
+                <td colspan="4" class="text-center">Nenhum centro de custo cadastrado.</td>
             </tr>
         <?php endif; ?>
     </tbody>
 </table>
+</div>
 
 <?php include_once 'includes/footer.php'; ?>

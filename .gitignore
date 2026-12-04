@@ -1,0 +1,12 @@
+.DS_Store
+includes/config_local.php
+includes/db (Copiar 1).php
+logs/
+*.log
+
+# Dumps locais do banco (contêm dados e hashes de senhas)
+/acirestoque_03_12_2026.sql
+/u439262836_acirestoque.sql
+
+# Planilha interna de controle de estoque
+/Logisitica/*.xlsx

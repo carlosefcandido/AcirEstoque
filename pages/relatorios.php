@@ -1,16 +1,9 @@
 <?php
 require_once 'includes/db.php';
-
-// Check if user is logged in and is a stock_manager or admin
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] !== 'stock_manager' && $_SESSION['role'] !== 'admin')) {
-    header('Location: index.php?page=login');
-    exit();
-}
-
-include_once 'includes/header.php';
+acir_require_admin();
 
 // Report 1: Current Stock Levels
-$stmt_stock = $pdo->query("SELECT nome, quantidade FROM itens ORDER BY nome");
+$stmt_stock = $pdo->query("SELECT nome, quantidade FROM itens WHERE ativo = 1 ORDER BY nome");
 $stock_levels = $stmt_stock->fetchAll(PDO::FETCH_ASSOC);
 
 // Report 2: Requisition Summary by Status
@@ -34,171 +27,187 @@ $stmt_requisitions_per_cost_center = $pdo->query("SELECT cc.nome AS centro_de_cu
 $requisitions_per_cost_center = $stmt_requisitions_per_cost_center->fetchAll(PDO::FETCH_ASSOC);
 
 // Report 5: Quantity of Requisitions per User
-$stmt_requisitions_per_user = $pdo->query("SELECT u.username AS usuario, COUNT(r.id) AS total_requisicoes
+$stmt_requisitions_per_user = $pdo->query("SELECT u.name AS usuario, COUNT(r.id) AS total_requisicoes
                                             FROM requisicoes r
                                             JOIN users u ON r.user_id = u.id
-                                            GROUP BY u.username
+                                            GROUP BY u.name
                                             ORDER BY total_requisicoes DESC");
 $requisitions_per_user = $stmt_requisitions_per_user->fetchAll(PDO::FETCH_ASSOC);
 
+$report_tabs = [
+    'estoque' => ['label' => 'Estoque', 'count' => count($stock_levels)],
+    'status' => ['label' => 'Por status', 'count' => count($requisition_summary)],
+    'saidas-centro' => ['label' => 'Saídas por centro', 'count' => count($items_per_cost_center)],
+    'req-centro' => ['label' => 'Requisições por centro', 'count' => count($requisitions_per_cost_center)],
+    'req-usuario' => ['label' => 'Requisições por usuário', 'count' => count($requisitions_per_user)],
+];
+
+$active_tab = $_GET['tab'] ?? 'estoque';
+if (!isset($report_tabs[$active_tab])) {
+    $active_tab = 'estoque';
+}
+
+include_once 'includes/header.php';
 ?>
 
-<h1>Relatórios</h1>
-
-<div class="row">
-    <div class="col-md-6">
-        <div class="card mb-4">
-            <div class="card-header">Níveis Atuais de Estoque</div>
-            <div class="card-body">
-                <table class="table table-striped table-bordered">
-                    <thead>
-                        <tr>
-                            <th>Item</th>
-                            <th>Quantidade em Estoque</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (count($stock_levels) > 0): ?>
-                            <?php foreach ($stock_levels as $item): ?>
-                                <tr>
-                                    <td><?= htmlspecialchars($item['nome']) ?></td>
-                                    <td><?= htmlspecialchars($item['quantidade']) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php else: ?>
-                            <tr>
-                                <td colspan="2" class="text-center">Nenhum item encontrado.</td>
-                            </tr>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-6">
-        <div class="card mb-4">
-            <div class="card-header">Resumo de Requisições por Status</div>
-            <div class="card-body">
-                <table class="table table-striped table-bordered">
-                    <thead>
-                        <tr>
-                            <th>Status</th>
-                            <th>Total</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (count($requisition_summary) > 0): ?>
-                            <?php foreach ($requisition_summary as $summary): ?>
-                                <tr>
-                                    <td><?= htmlspecialchars($summary['status']) ?></td>
-                                    <td><?= htmlspecialchars($summary['total']) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php else: ?>
-                            <tr>
-                                <td colspan="2" class="text-center">Nenhuma requisição encontrada.</td>
-                            </tr>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+<div class="page-head">
+    <div>
+        <h1>Relatórios</h1>
+        <p>Visão consolidada do estoque e das requisições.</p>
     </div>
 </div>
 
-<div class="row">
-    <div class="col-md-6">
-        <div class="card mb-4">
-            <div class="card-header">Quantidade Total de Itens Saídos por Centro de Custo</div>
-            <div class="card-body">
-                <table class="table table-striped table-bordered">
-                    <thead>
-                        <tr>
-                            <th>Centro de Custo</th>
-                            <th>Quantidade Total Saída</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (count($items_per_cost_center) > 0): ?>
-                            <?php foreach ($items_per_cost_center as $data): ?>
-                                <tr>
-                                    <td><?= htmlspecialchars($data['centro_de_custo']) ?></td>
-                                    <td><?= htmlspecialchars($data['total_quantidade_saida']) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php else: ?>
-                            <tr>
-                                <td colspan="2" class="text-center">Nenhuma saída registrada por centro de custo.</td>
-                            </tr>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
+<nav class="report-tabs" aria-label="Relatórios">
+    <?php foreach ($report_tabs as $tab_key => $tab_info): ?>
+        <a class="nav-link <?= $active_tab === $tab_key ? 'active' : '' ?>"
+           href="index.php?page=relatorios&amp;tab=<?= acir_e($tab_key) ?>"
+           <?= $active_tab === $tab_key ? 'aria-current="page"' : '' ?>>
+            <?= acir_e($tab_info['label']) ?>
+            <span class="badge bg-secondary"><?= (int) $tab_info['count'] ?></span>
+        </a>
+    <?php endforeach; ?>
+</nav>
 
-    <div class="col-md-6">
-        <div class="card mb-4">
-            <div class="card-header">Número de Requisições por Centro de Custo</div>
-            <div class="card-body">
-                <table class="table table-striped table-bordered">
-                    <thead>
-                        <tr>
-                            <th>Centro de Custo</th>
-                            <th>Total de Requisições</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (count($requisitions_per_cost_center) > 0): ?>
-                            <?php foreach ($requisitions_per_cost_center as $data): ?>
-                                <tr>
-                                    <td><?= htmlspecialchars($data['centro_de_custo']) ?></td>
-                                    <td><?= htmlspecialchars($data['total_requisicoes']) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php else: ?>
+<?php if ($active_tab === 'estoque'): ?>
+    <div class="card">
+        <div class="card-header">Níveis atuais de estoque</div>
+        <div class="table-wrap">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Quantidade em estoque</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (count($stock_levels) > 0): ?>
+                        <?php foreach ($stock_levels as $item): ?>
                             <tr>
-                                <td colspan="2" class="text-center">Nenhuma requisição encontrada por centro de custo.</td>
+                                <td><?= acir_e($item['nome']) ?></td>
+                                <td><?= (int) $item['quantidade'] ?></td>
                             </tr>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <tr>
+                            <td colspan="2" class="text-center text-muted">Nenhum item encontrado.</td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
         </div>
     </div>
-</div>
-
-<div class="row">
-    <div class="col-md-6">
-        <div class="card mb-4">
-            <div class="card-header">Número de Requisições por Usuário</div>
-            <div class="card-body">
-                <table class="table table-striped table-bordered">
-                    <thead>
-                        <tr>
-                            <th>Usuário</th>
-                            <th>Total de Requisições</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (count($requisitions_per_user) > 0): ?>
-                            <?php foreach ($requisitions_per_user as $data): ?>
-                                <tr>
-                                    <td><?= htmlspecialchars($data['usuario']) ?></td>
-                                    <td><?= htmlspecialchars($data['total_requisicoes']) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php else: ?>
+<?php elseif ($active_tab === 'status'): ?>
+    <div class="card">
+        <div class="card-header">Resumo de requisições por status</div>
+        <div class="table-wrap">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (count($requisition_summary) > 0): ?>
+                        <?php foreach ($requisition_summary as $summary): ?>
                             <tr>
-                                <td colspan="2" class="text-center">Nenhuma requisição encontrada por usuário.</td>
+                                <td><?= acir_e($summary['status']) ?></td>
+                                <td><?= (int) $summary['total'] ?></td>
                             </tr>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <tr>
+                            <td colspan="2" class="text-center text-muted">Nenhuma requisição encontrada.</td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
         </div>
     </div>
-</div>
+<?php elseif ($active_tab === 'saidas-centro'): ?>
+    <div class="card">
+        <div class="card-header">Quantidade total de itens saídos por centro de custo</div>
+        <div class="table-wrap">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Centro de custo</th>
+                        <th>Quantidade total saída</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (count($items_per_cost_center) > 0): ?>
+                        <?php foreach ($items_per_cost_center as $data): ?>
+                            <tr>
+                                <td><?= acir_e($data['centro_de_custo']) ?></td>
+                                <td><?= (int) $data['total_quantidade_saida'] ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <tr>
+                            <td colspan="2" class="text-center text-muted">Nenhuma saída registrada por centro de custo.</td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+<?php elseif ($active_tab === 'req-centro'): ?>
+    <div class="card">
+        <div class="card-header">Número de requisições por centro de custo</div>
+        <div class="table-wrap">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Centro de custo</th>
+                        <th>Total de requisições</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (count($requisitions_per_cost_center) > 0): ?>
+                        <?php foreach ($requisitions_per_cost_center as $data): ?>
+                            <tr>
+                                <td><?= acir_e($data['centro_de_custo']) ?></td>
+                                <td><?= (int) $data['total_requisicoes'] ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <tr>
+                            <td colspan="2" class="text-center text-muted">Nenhuma requisição encontrada por centro de custo.</td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+<?php else: ?>
+    <div class="card">
+        <div class="card-header">Número de requisições por usuário</div>
+        <div class="table-wrap">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Usuário</th>
+                        <th>Total de requisições</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (count($requisitions_per_user) > 0): ?>
+                        <?php foreach ($requisitions_per_user as $data): ?>
+                            <tr>
+                                <td><?= acir_e($data['usuario']) ?></td>
+                                <td><?= (int) $data['total_requisicoes'] ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <tr>
+                            <td colspan="2" class="text-center text-muted">Nenhuma requisição encontrada por usuário.</td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+<?php endif; ?>
 
 <?php include_once 'includes/footer.php'; ?>

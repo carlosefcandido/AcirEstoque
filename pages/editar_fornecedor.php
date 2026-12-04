@@ -1,5 +1,7 @@
 <?php
 require_once 'includes/db.php';
+acir_require_manager();
+acir_require_csrf();
 
 $id = $_GET['id'] ?? null;
 
@@ -8,25 +10,29 @@ if (!$id) {
     exit;
 }
 
+$erro = '';
+
 // Handle form submission for updating
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nome = $_POST['nome'] ?? '';
-    $cnpj = $_POST['cnpj'] ?? '';
-    $telefone = $_POST['telefone'] ?? '';
-    $email = $_POST['email'] ?? '';
-    $endereco = $_POST['endereco'] ?? '';
+    $nome = trim($_POST['nome'] ?? '');
+    $cnpj = trim($_POST['cnpj'] ?? '');
+    $telefone = trim($_POST['telefone'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $endereco = trim($_POST['endereco'] ?? '');
 
-    if (!empty($nome)) {
+    if ($nome === '') {
+        $erro = 'O nome do fornecedor é obrigatório.';
+    } else {
         try {
             $stmt = $pdo->prepare("UPDATE fornecedores SET nome = ?, cnpj = ?, telefone = ?, email = ?, endereco = ? WHERE id = ?");
             $stmt->execute([$nome, $cnpj, $telefone, $email, $endereco, $id]);
+
+            acir_flash_set('success', 'Fornecedor atualizado com sucesso!');
             header('Location: index.php?page=fornecedores');
             exit;
         } catch (PDOException $e) {
-            echo '<div class="alert alert-danger">Erro ao atualizar fornecedor: ' . $e->getMessage() . '</div>';
+            $erro = 'Erro ao atualizar fornecedor: ' . $e->getMessage();
         }
-    } else {
-        echo '<div class="alert alert-danger">O nome do fornecedor é obrigatório.</div>';
     }
 }
 
@@ -47,31 +53,52 @@ try {
 include_once 'includes/header.php';
 ?>
 
-<h1>Editar Fornecedor</h1>
+<div class="page-head">
+    <div>
+        <h1>Editar Fornecedor</h1>
+        <p>Atualize os dados da empresa fornecedora.</p>
+    </div>
+    <div class="actions">
+        <a href="index.php?page=fornecedores" class="btn btn-secondary">Voltar para a lista</a>
+    </div>
+</div>
 
-<form action="index.php?page=editar_fornecedor&id=<?= $id ?>" method="POST">
-    <div class="mb-3">
-        <label for="nome" class="form-label">Nome</label>
-        <input type="text" class="form-control" id="nome" name="nome" value="<?= htmlspecialchars($fornecedor['nome']) ?>" required>
+<?php if ($erro): ?>
+    <div class="alert alert-danger"><?= acir_e($erro) ?></div>
+<?php endif; ?>
+
+<div class="card">
+    <div class="card-body">
+        <form action="index.php?page=editar_fornecedor&id=<?= (int) $id ?>" method="POST">
+            <?= acir_csrf_field() ?>
+            <div class="form-grid cols-2">
+                <div class="field">
+                    <label for="nome">Nome <span class="req">*</span></label>
+                    <input type="text" id="nome" name="nome" required value="<?= acir_e($fornecedor['nome']) ?>">
+                </div>
+                <div class="field">
+                    <label for="cnpj">CNPJ</label>
+                    <input type="text" id="cnpj" name="cnpj" value="<?= acir_e($fornecedor['cnpj']) ?>">
+                </div>
+                <div class="field">
+                    <label for="telefone">Telefone</label>
+                    <input type="text" id="telefone" name="telefone" value="<?= acir_e($fornecedor['telefone']) ?>">
+                </div>
+                <div class="field">
+                    <label for="email">E-mail</label>
+                    <input type="email" id="email" name="email" value="<?= acir_e($fornecedor['email']) ?>">
+                </div>
+            </div>
+            <div class="field">
+                <label for="endereco">Endereço</label>
+                <textarea id="endereco" name="endereco" rows="3"><?= acir_e($fornecedor['endereco']) ?></textarea>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+                <a href="index.php?page=fornecedores" class="btn btn-secondary">Cancelar</a>
+            </div>
+        </form>
     </div>
-    <div class="mb-3">
-        <label for="cnpj" class="form-label">CNPJ</label>
-        <input type="text" class="form-control" id="cnpj" name="cnpj" value="<?= htmlspecialchars($fornecedor['cnpj']) ?>">
-    </div>
-    <div class="mb-3">
-        <label for="telefone" class="form-label">Telefone</label>
-        <input type="text" class="form-control" id="telefone" name="telefone" value="<?= htmlspecialchars($fornecedor['telefone']) ?>">
-    </div>
-    <div class="mb-3">
-        <label for="email" class="form-label">Email</label>
-        <input type="email" class="form-control" id="email" name="email" value="<?= htmlspecialchars($fornecedor['email']) ?>">
-    </div>
-    <div class="mb-3">
-        <label for="endereco" class="form-label">Endereço</label>
-        <textarea class="form-control" id="endereco" name="endereco" rows="3"><?= htmlspecialchars($fornecedor['endereco']) ?></textarea>
-    </div>
-    <button type="submit" class="btn btn-primary">Salvar Alterações</button>
-    <a href="index.php?page=fornecedores" class="btn btn-secondary">Cancelar</a>
-</form>
+</div>
 
 <?php include_once 'includes/footer.php'; ?>

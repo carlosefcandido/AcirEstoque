@@ -1,5 +1,6 @@
 <?php 
 require_once 'includes/db.php';
+acir_require_manager();
 include_once 'includes/header.php'; 
 
 $stmt = $pdo->query("SELECT s.id, i.nome AS item_nome, s.quantidade, s.data_saida, c.nome AS centro_de_custo_nome FROM saidas s JOIN itens i ON s.item_id = i.id LEFT JOIN centros_de_custo c ON s.centro_de_custo_id = c.id ORDER BY s.data_saida DESC");
@@ -7,12 +8,20 @@ $saidas = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1>Saídas</h1>
-    <a href="index.php?page=adicionar_saida" class="btn btn-primary">Adicionar Saída</a>
+<div class="page-head">
+    <div>
+        <h1>Saídas</h1>
+        <p>Histórico de materiais retirados do estoque.</p>
+    </div>
+    <div class="actions">
+        <a href="index.php?page=adicionar_saida" class="btn btn-primary">Adicionar Saída</a>
+    </div>
 </div>
 
-<table class="table table-striped table-bordered">
+<?php acir_flash_render(); ?>
+
+<div class="table-wrap">
+<table class="table table-striped">
     <thead>
         <tr>
             <th scope="col">#</th>
@@ -20,7 +29,6 @@ $saidas = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <th scope="col">Quantidade</th>
             <th scope="col">Centro de Custo</th>
             <th scope="col">Data</th>
-            <th scope="col">Ações</th>
         </tr>
     </thead>
     <tbody>
@@ -32,17 +40,15 @@ $saidas = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <td><?= htmlspecialchars($saida['quantidade']) ?></td>
                     <td><?= htmlspecialchars($saida['centro_de_custo_nome']) ?></td>
                     <td><?= htmlspecialchars(date('d/m/Y', strtotime($saida['data_saida']))) ?></td>
-                    <td>
-                        <a href="index.php?page=excluir_saida&id=<?= $saida['id'] ?>" class="btn btn-sm btn-danger" onclick="return confirm('Tem certeza que deseja excluir esta saída? A quantidade do item será revertida.')">Excluir</a>
-                    </td>
                 </tr>
             <?php endforeach; ?>
         <?php else: ?>
             <tr>
-                <td colspan="6" class="text-center">Nenhuma saída cadastrada.</td>
+                <td colspan="5" class="text-center">Nenhuma saída cadastrada.</td>
             </tr>
         <?php endif; ?>
     </tbody>
 </table>
+</div>
 
 <?php include_once 'includes/footer.php'; ?>
